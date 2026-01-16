@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro PFP Maker (Unlimited & Free) 🔥</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: #121212;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 { color: #00e5ff; margin-bottom: 5px; }
+        p { color: #aaa; margin-bottom: 30px; font-size: 0.9rem; }
+
+        .container {
+            background: #1e1e1e;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,229,255,0.1);
+            text-align: center;
+            width: 100%;
+            max-width: 450px;
+            border: 1px solid #333;
+        }
+
+        /* Upload Area */
+        .upload-area {
+            border: 2px dashed #444;
+            padding: 30px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: 0.3s;
+            position: relative;
+        }
+        .upload-area:hover { border-color: #00e5ff; background: #252525; }
+        input[type="file"] { display: none; }
+
+        /* Preview Circle */
+        .preview-box {
+            width: 200px;
+            height: 200px;
+            margin: 20px auto;
+            border-radius: 50%;
+            border: 4px solid #fff;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+            background-color: #333;
+            display: none; /* Hidden initially */
+            position: relative;
+        }
+
+        #resultImage {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Loading Bar */
+        #status {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #00e5ff;
+            min-height: 20px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: #333;
+            margin-top: 10px;
+            border-radius: 2px;
+            display: none;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #00e5ff;
+            width: 0%;
+            transition: width 0.2s;
+        }
+
+        /* Controls */
+        .controls {
+            display: none; /* Hidden initially */
+            margin-top: 20px;
+        }
+
+        .color-options {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .color-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.2s;
+        }
+        .color-btn:hover { transform: scale(1.2); border-color: white; }
+
+        .btn-download {
+            background: linear-gradient(45deg, #00e5ff, #2979ff);
+            border: none;
+            padding: 12px 30px;
+            color: white;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1rem;
+            box-shadow: 0 5px 15px rgba(0,229,255,0.3);
+            transition: 0.3s;
+        }
+        .btn-download:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,229,255,0.5); }
+
+    </style>
+</head>
+<body>
+
+    <h1>🚀 Pro PFP Maker</h1>
+    <p>Client-Side AI • No API Key • Unlimited Free</p>
+
+    <div class="container">
+        
+        <label class="upload-area" id="dropArea">
+            <span style="font-size: 2rem;">📂</span><br>
+            Click or Drop Image Here
+            <input type="file" id="fileInput" accept="image/*">
+        </label>
+
+        <div id="status">Ready to start (AI loads on first use)</div>
+        <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+
+        <div class="preview-box" id="previewBox">
+            <img id="resultImage" src="" alt="Result">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="color-options" id="colorOptions">
+                <!-- Colors will be added by JS -->
+            </div>
+            <button class="btn-download" onclick="downloadImage()">Download HD PFP</button>
+        </div>
+
+    </div>
+
+    <!-- Hidden Canvas -->
+    <canvas id="canvas" style="display: none;"></canvas>
+
+    <script type="module">
+        // Import Transformers.js from CDN (No installation needed)
+        import { img, pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.14.0';
+
+        // Settings to make it run in browser smoothly
+        env.allowLocalModels = false;
+        env.useBrowserCache = true;
+
+        const fileInput = document.getElementById('fileInput');
+        const status = document.getElementById('status');
+        const previewBox = document.getElementById('previewBox');
+        const resultImage = document.getElementById('resultImage');
+        const controls = document.getElementById('controls');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const dropArea = document.getElementById('dropArea');
+
+        let segmenter = null;
+        let originalImageBitmap = null;
+        let currentBg = '#00e5ff'; // Default
+
+        // Pre-defined Cool Backgrounds
+        const backgrounds = [
+            '#00e5ff', '#ff0055', '#ffe600', '#7000ff',
+            'linear-gradient(45deg, #ff9a9e 0%, #fad0c4 99%, #fad0c4 100%)',
+            'linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%)',
+            'linear-gradient(120deg, #f093fb 0%, #f5576c 100%)',
+            '#ffffff', '#000000'
+        ];
+
+        // Create Color Buttons
+        const colorContainer = document.getElementById('colorOptions');
+        backgrounds.forEach(bg => {
+            const btn = document.createElement('div');
+            btn.className = 'color-btn';
+            btn.style.background = bg;
+            btn.onclick = () => updateBackground(bg);
+            colorContainer.appendChild(btn);
+        });
+
+        // Load Model Function
+        async function loadModel() {
+            if (segmenter) return;
+            status.innerText = "⏳ Loading AI Model (takes time only once)...";
+            progressBar.style.display = 'block';
+
+            try {
+                // Using 'RMBG-1.4' - Best for background removal
+                segmenter = await pipeline('image-segmentation', 'briaai/RMBG-1.4', {
+                    progress_callback: (cb) => {
+                        if (cb.status === 'progress') {
+                            const percent = Math.round(cb.progress);
+                            progressFill.style.width = percent + '%';
+                            status.innerText = `Downloading AI... ${percent}%`;
+                        }
+                    }
+                });
+                status.innerText = "✅ AI Ready! Processing image...";
+                setTimeout(() => progressBar.style.display = 'none', 1000);
+            } catch (err) {
+                status.innerText = "❌ Error loading AI. Refresh page.";
+                console.error(err);
+            }
+        }
+
+        // Handle Image Upload
+        fileInput.addEventListener('change', async (e) => {
+            if (!e.target.files[0]) return;
+            await processImage(e.target.files[0]);
+        });
+
+        async function processImage(file) {
+            // 1. Load Model if not loaded
+            if (!segmenter) await loadModel();
+            
+            status.innerText = "🧠 Removing Background...";
+            dropArea.style.display = 'none'; // Hide upload area
+            
+            const url = URL.createObjectURL(file);
+            const image = await img.fromURL(url); // Load for Transformers
+            originalImageBitmap = await createImageBitmap(file); // Load for Canvas
+
+            // 2. Run AI Inference
+            const output = await segmenter(image);
+
+            // 3. Mask ko Apply Karna (Tricky part made simple)
+            // Transformers returns a mask. We need to apply it to the original image.
+            
+            // Set canvas size to original image size
+            canvas.width = originalImageBitmap.width;
+            canvas.height = originalImageBitmap.height;
+            
+            // Draw Mask first
+            ctx.drawImage(output.mask, 0, 0, canvas.width, canvas.height);
+            
+            // Composite mode 'source-in' keeps only image parts where mask is white
+            ctx.globalCompositeOperation = 'source-in';
+            ctx.drawImage(originalImageBitmap, 0, 0);
+            
+            // Reset composite for future
+            ctx.globalCompositeOperation = 'source-over';
+
+            // 4. Update Preview
+            updateBackground(currentBg); // Initial update
+            
+            previewBox.style.display = 'block';
+            controls.style.display = 'block';
+            status.innerText = "✨ Done! Choose background below.";
+        }
+
+        // Update Background Logic
+        window.updateBackground = (bgStyle) => {
+            currentBg = bgStyle;
+            resultImage.style.background = bgStyle; // CSS Preview
+            
+            // Update image source from our processed canvas
+            // We use the canvas data which has transparency
+            resultImage.src = canvas.toDataURL();
+        }
+
+        // Download Logic
+        window.downloadImage = () => {
+            // Create a temporary canvas to combine BG + Person
+            const finalCanvas = document.createElement('canvas');
+            const size = 1024; // HD Quality
+            finalCanvas.width = size;
+            finalCanvas.height = size;
+            const fCtx = finalCanvas.getContext('2d');
+
+            // 1. Draw Background
+            if (currentBg.includes('gradient')) {
+                const grd = fCtx.createLinearGradient(0, 0, size, size);
+                // Simple parsing for demo - using a fallback purple/blue if complex
+                // For a real tool, you'd parse the CSS gradient string properly.
+                // Here we trick it by drawing a big rect of the main color or a simple gradient
+                if(currentBg.includes('#ff9a9e')) { grd.addColorStop(0,"#ff9a9e"); grd.addColorStop(1,"#fad0c4"); fCtx.fillStyle = grd; }
+                else if(currentBg.includes('#84fab0')) { grd.addColorStop(0,"#84fab0"); grd.addColorStop(1,"#8fd3f4"); fCtx.fillStyle = grd; }
+                else if(currentBg.includes('#f093fb')) { grd.addColorStop(0,"#f093fb"); grd.addColorStop(1,"#f5576c"); fCtx.fillStyle = grd; }
+                else { fCtx.fillStyle = '#00e5ff'; } // Fallback
+            } else {
+                fCtx.fillStyle = currentBg;
+            }
+            fCtx.fillRect(0, 0, size, size);
+
+            // 2. Draw Processed Person (Centered)
+            // Calculate Aspect Ratio to fit inside square
+            const scale = Math.min(size / canvas.width, size / canvas.height) * 0.9; // 0.9 for slight padding
+            const w = canvas.width * scale;
+            const h = canvas.height * scale;
+            const x = (size - w) / 2;
+            const y = (size - h) / 1; // Bottom aligned for PFP look
+            
+            fCtx.drawImage(canvas, x, size - h, w, h);
+
+            // 3. Save
+            const link = document.createElement('a');
+            link.download = 'Pro-PFP.png';
+            link.href = finalCanvas.toDataURL('image/png');
+            link.click();
+        }
+    </script>
+</body>
+</html>
